@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+- **Model list editing in the terminal app.** The Codex **Available models** field in
+  `claude-providers` now fetches the provider's model list and offers a checkbox
+  multi-select, just like the VS Code extension: saved models start checked, Space toggles,
+  Enter saves, Esc cancels without changes, and **Enter manually…** mixes hand-typed ids
+  with discovered ones. An empty selection clears the list; when the list cannot be fetched,
+  saved models remain usable and the reason is shown. The same picker is used when adding
+  a Codex provider.
+
 ## 1.1.1
 
 - **Codex request compatibility.** Provider and per-model controls can omit
