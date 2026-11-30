@@ -1,6 +1,8 @@
 # Build artifacts
 *.vsix
 dist/
+!plugins/qwen-token-plan/dist/
+.npm-cache/
 
 # Dependencies
 node_modules/

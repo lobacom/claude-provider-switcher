@@ -254,6 +254,8 @@ Example inside a profile's `codex` object (all other models retain their origina
 
 **Alibaba Token Plan:** the Codex catalog includes **Qwen (Alibaba Token Plan)** with Base URL `https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`, model `qwen3.8-max` and reasoning effort `medium`. Use your Token Plan key (`sk-sp-`); the key picker can reuse the Claude profile's key on the same host. You can change the model to another Responses-compatible plan model, including `glm-5.3`. Coding Plan is not included in the Codex catalog because it only supports Chat Completions, which current Codex does not support. See [Alibaba's Codex setup](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/codex).
 
+To see the subscription quota beside a Codex chat, install the separate local [Qwen Token Plan panel](plugins/qwen-token-plan/README.md). It uses Alibaba's Bailian CLI and console login; the model API key alone cannot read quota usage.
+
 Token Plan image attachments are enabled for Qwen 3.8 Max/Flash, Qwen 3.7 Plus, Qwen 3.6 Flash and DeepSeek V4.1 Flash. The switcher refreshes existing managed model catalogs on sync. After updating, reload VS Code, reselect the Qwen profile, then restart Codex desktop and select a visual model such as `qwen3.8-max`. The `auto` model is advertised as text-only. See [Alibaba's model capabilities](https://www.alibabacloud.com/help/en/model-studio/token-plan-personal-overview).
 
 The same switcher works for **OpenAI Codex**. Codex reads one file — `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`) — for both the `codex` CLI and the Codex VS Code extension, so one switch covers both.

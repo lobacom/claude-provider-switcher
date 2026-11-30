@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "qwen-token-plan-panel",
+  "version": "0.1.2",
+  "description": "Show Alibaba Model Studio Token Plan usage beside a Codex chat.",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Qwen Token Plan",
+        "shortDescription": "Token Plan quota in the chat side panel",
+        "developerName": "Aleksei Lobanov",
+        "category": "Productivity",
+        "capabilities": ["Read"],
+        "brandColor": "#6658D3"
+      }
+    }
+  }
+}

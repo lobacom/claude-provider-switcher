@@ -1,5 +1,7 @@
 .vscode/**
 .github/**
+.agents/**
+plugins/**
 .gitignore
 TODO.md
 **/*.vsix
