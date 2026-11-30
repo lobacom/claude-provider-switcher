@@ -254,7 +254,12 @@ function reasoningOptions(p, model) {
   let fallback;
   let aliases = {};
   if (isTokenPlan(p)) {
-    if (/^qwen3\.8-(max|flash|2\.4t-a95b|27b)(?:$|-)/i.test(model)) {
+    if (/^qwen4-max(?:$|-)/i.test(model)) {
+      // qwen4-max-preview is retired and routes to qwen4-max; same tiers.
+      levels = ['none', 'low', 'high', 'xhigh'];
+      fallback = 'high';
+      aliases = { minimal: 'low', medium: 'high', max: 'xhigh' };
+    } else if (/^qwen3\.8-(max|flash|2\.4t-a95b|27b)(?:$|-)/i.test(model)) {
       levels = ['none', 'low', 'medium', 'xhigh'];
       fallback = 'xhigh';
       aliases = { minimal: 'low', high: 'xhigh', max: 'xhigh' };
@@ -291,6 +296,7 @@ function isTokenPlan(p) {
 // Qwen id (qwen3.7-max and auto are text-only in the plan's capability table).
 // https://www.alibabacloud.com/help/en/model-studio/token-plan-personal-overview
 const TOKEN_PLAN_VISION_MODELS = new Set([
+  'qwen4-max', 'qwen4-max-preview',
   'qwen3.8-max', 'qwen3.8-max-0902', 'qwen3.8-flash',
   'qwen3.7-plus', 'qwen3.6-flash',
   'deepseek-v4.1-flash', 'deepseek-v4.1-flash-1017',

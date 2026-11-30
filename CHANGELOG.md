@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1
+
+- **Qwen4 Max reasoning picker.** The Token Plan catalog now advertises `qwen4-max`
+  (and the retired `qwen4-max-preview` alias) with its documented effort tiers
+  `none / low / high / xhigh`, default `high`; a configured `medium` maps to `high`.
+  Previously an unknown model id exposed only the profile's configured effort, so
+  Codex offered a single choice. Image input is advertised for both ids, matching
+  the plan's capability table.
+
 ## 1.2.0
 
 - **Model list editing in the terminal app.** The Codex **Available models** field in

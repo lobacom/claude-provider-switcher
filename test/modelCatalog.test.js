@@ -143,7 +143,7 @@ test('Alibaba Token Plan preset writes a Responses provider and compatible model
 test('Token Plan advertises images only for confirmed visual models on its endpoint', () => {
   tempHome('');
   const preset = require('../providers.json').codex.remote.find((p) => p.name === 'Qwen (Alibaba Token Plan)');
-  const vision = ['qwen3.8-max', 'qwen3.8-max-0902', 'qwen3.8-flash', 'qwen3.7-plus',
+  const vision = ['qwen4-max', 'qwen4-max-preview', 'qwen3.8-max', 'qwen3.8-max-0902', 'qwen3.8-flash', 'qwen3.7-plus',
     'qwen3.6-flash', 'deepseek-v4.1-flash', 'deepseek-v4.1-flash-1017'];
   const textOnly = ['auto', 'qwen3.7-max', 'deepseek-v4-pro', 'deepseek-v4-pro-0813',
     'deepseek-v4-flash-0731', 'glm-5.2', 'glm-5.3', 'qwen-image-3.0-pro',
@@ -182,13 +182,14 @@ test('Token Plan models expose their own effort choices instead of the profile d
   tempHome('');
   const preset = require('../providers.json').codex.remote.find((p) => p.name === 'Qwen (Alibaba Token Plan)');
   const profile = { ...preset, id: 'id-qwen', key: 'cps-qwen', codex: { ...preset.codex,
-    models: ['qwen3.8-flash', 'deepseek-v4-pro', 'deepseek-v4.1-flash-1017', 'glm-5.3', 'auto'],
+    models: ['qwen4-max', 'qwen3.8-flash', 'deepseek-v4-pro', 'deepseek-v4.1-flash-1017', 'glm-5.3', 'auto'],
   } };
   const runner = fakeCodex();
   sync(profile.id, runner.run, [profile]);
   const models = readCatalog().models;
   const expected = [
     ['qwen3.8-max', ['none', 'low', 'medium', 'xhigh'], 'medium'],
+    ['qwen4-max', ['none', 'low', 'high', 'xhigh'], 'high'],
     ['qwen3.8-flash', ['none', 'low', 'medium', 'xhigh'], 'medium'],
     ['deepseek-v4-pro', ['none', 'high', 'max'], 'high'],
     ['deepseek-v4.1-flash-1017', ['none', 'low', 'high', 'max'], 'high'],
@@ -202,19 +203,24 @@ test('Token Plan models expose their own effort choices instead of the profile d
   const changed = readCatalog().models;
   assert.deepEqual(changed[0].supported_reasoning_levels, models[0].supported_reasoning_levels);
   assert.equal(changed[0].default_reasoning_level, 'xhigh');
+  assert.equal(changed.find((m) => m.slug === 'qwen4-max').default_reasoning_level, 'xhigh');
   assert.equal(changed.find((m) => m.slug === 'glm-5.3').default_reasoning_level, 'max');
 });
 
 test('Token Plan effort defaults and aliases stay valid without leaking to unrelated endpoints', () => {
   const p = { codex: { base_url: 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/' } };
+  assert.deepEqual(codex.reasoningOptions(p, 'qwen4-max'), { levels: ['none', 'low', 'high', 'xhigh'], default: 'high' });
+  assert.deepEqual(codex.reasoningOptions(p, 'qwen4-max-preview'), { levels: ['none', 'low', 'high', 'xhigh'], default: 'high' });
   assert.deepEqual(codex.reasoningOptions(p, 'qwen3.8-max-0902'), { levels: ['none', 'low', 'medium', 'xhigh'], default: 'xhigh' });
   assert.equal(codex.reasoningOptions(p, 'glm-5.3').default, 'max');
   assert.deepEqual(codex.reasoningOptions(p, 'deepseek-v4-pro-0813').levels, ['none', 'low', 'high', 'max']);
   assert.deepEqual(codex.reasoningOptions(p, 'glm-5.2').levels, ['none', 'high', 'max']);
   p.codex.reasoning_effort = 'xhigh';
+  assert.equal(codex.reasoningOptions(p, 'qwen4-max').default, 'xhigh');
   assert.equal(codex.reasoningOptions(p, 'deepseek-v4-pro-0813').default, 'max');
   assert.equal(codex.reasoningOptions(p, 'deepseek-v4.1-flash-1017').default, 'high');
   p.codex.base_url = 'https://example.com/v1';
+  assert.deepEqual(codex.reasoningOptions(p, 'qwen4-max'), { levels: ['xhigh'], default: 'xhigh' });
   assert.deepEqual(codex.reasoningOptions(p, 'qwen3.8-max'), { levels: ['xhigh'], default: 'xhigh' });
 });
 
