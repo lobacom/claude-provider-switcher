@@ -246,3 +246,54 @@ test('menu imports after preview confirmation; cancellation keeps storage absent
     `);
   }
 });
+
+test('Codex editor fetches the model list and saves the checked models', (t) => {
+  const f = fixture(t);
+  fs.mkdirSync(f.env.CODEX_HOME);
+  fs.writeFileSync(path.join(f.env.CODEX_HOME, 'config.toml'), '');
+  f.run(`
+    const http = require('http');
+    const tui = require('./cli/tui');
+    Object.defineProperty(process.stdin, 'isTTY', { value: true });
+    Object.defineProperty(process.stdout, 'isTTY', { value: true });
+    tui.start = tui.stop = () => {};
+    tui.busy = (title, text, promise) => promise;
+    const server = http.createServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ data: [{ id: 'remote-a' }, { id: 'remote-b' }] }));
+    });
+    (async () => {
+      await new Promise((r) => server.listen(0, '127.0.0.1', r));
+      const url = 'http://127.0.0.1:' + server.address().port + '/v1';
+      const store = new Store();
+      store.saveCodexProfiles([{ id: 'gw', name: 'Gateway', key: 'cps-gw', codex: { base_url: url, model: 'saved', models: ['saved'] } }]);
+      tui.multiSelect = async (screen) => {
+        // the endpoint's list arrived and the saved model starts checked
+        assert.ok(screen.items.some((i) => i.value === 'remote-a') && screen.items.some((i) => i.value === 'remote-b'));
+        assert.deepEqual(screen.items.filter((i) => i.checked).map((i) => i.value), ['saved']);
+        return screen.items.filter((i) => ['saved', 'remote-a'].includes(i.value));
+      };
+      let step = 0;
+      tui.select = async (screen) => {
+        step++;
+        if (step === 1) {
+          const v = screen.items.map((x) => x.value).find((x) => x && x.codex);
+          return { index: 0, item: { value: v }, action: 'actions' };
+        }
+        if (step === 2) return { index: 0, item: { value: 'edit' } };
+        if (step === 3) {
+          const field = screen.items.find((x) => x.value && x.value.key === 'models');
+          assert.ok(field, 'Available models field offered');
+          return { index: 0, item: field };
+        }
+        return null;
+      };
+      const code = await require('./cli/main').main([]);
+      assert.equal(code, 0);
+      const p = new Store().codexProfiles()[0];
+      assert.deepEqual(p.codex.models, ['saved', 'remote-a']);
+      assert.equal(p.codex.model, 'saved');
+      server.close();
+    })();
+  `);
+});

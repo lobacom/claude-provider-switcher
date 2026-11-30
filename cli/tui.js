@@ -249,6 +249,84 @@ function select({ title, header, items, index = 0, footer, keys = {} }) {
   });
 }
 
+// ---- multi-select -------------------------------------------------------------
+// Like select, but Space (or x) toggles a checkbox on the focused row and Enter
+// returns every checked item — an empty array is a valid "clear everything"
+// result. Esc/Left/q cancels (resolves null). items: [{ label, hint, value,
+// checked, separator, disabled }].
+function multiSelect({ title, header, items, index = 0, footer }) {
+  const checked = items.map((it) => !!it.checked);
+  const selectable = (i) => items[i] && !items[i].separator && !items[i].disabled;
+  const step = (from, dir) => {
+    for (let n = 1; n <= items.length; n++) {
+      const j = (from + dir * n + items.length * n) % items.length;
+      if (selectable(j)) return j;
+    }
+    return from;
+  };
+  let cur = selectable(index) ? index : step(Math.max(-1, index - 1), 1);
+  let top = 0;
+
+  const render = () => {
+    const w = cols();
+    const lines = headerLines(title, header);
+    const foot = footer ? ['', style.dim(truncate(footer, w))] : [];
+    const room = Math.max(3, rows() - lines.length - foot.length);
+    if (cur < top) top = cur;
+    if (cur >= top + room) top = cur - room + 1;
+    top = Math.max(0, Math.min(top, Math.max(0, items.length - room)));
+    const slice = items.slice(top, top + room);
+    slice.forEach((it, k) => {
+      const i = top + k;
+      if (it.separator) {
+        lines.push(style.dim(truncate(it.label ? `  ── ${it.label} ──` : '', w)));
+        return;
+      }
+      const box = checked[i] ? style.green('[x]') : style.dim('[ ]');
+      const hint = it.hint ? `  ${it.hint}` : '';
+      const labelRoom = Math.max(8, w - 6 - Math.min(strWidth(hint), Math.floor(w / 2)));
+      const label = truncate(it.label, labelRoom);
+      const hintText = truncate(hint, Math.max(0, w - 6 - strWidth(label)));
+      if (i === cur) {
+        lines.push(style.cyan('❯ ') + box + ' ' + style.inverse(style.bold(label)) + style.dim(hintText));
+      } else if (it.disabled) {
+        lines.push('  ' + box + ' ' + style.dim(label + hintText));
+      } else {
+        lines.push('  ' + box + ' ' + label + style.dim(hintText));
+      }
+    });
+    if (items.length > room) {
+      const more = [];
+      if (top > 0) more.push('↑');
+      if (top + room < items.length) more.push('↓');
+      if (more.length) lines[lines.length - 1] += style.dim('  ' + more.join(' '));
+    }
+    paint(lines.concat(foot));
+  };
+
+  return screen(render, (key, done) => {
+    const name = key.name === 'char' ? { k: 'up', j: 'down', q: 'escape', ' ': 'space', x: 'space' }[key.ch] || key.ch : key.name;
+    if (name === 'up') cur = step(cur, -1);
+    else if (name === 'down') cur = step(cur, 1);
+    else if (name === 'home') cur = step(-1, 1);
+    else if (name === 'end') cur = step(items.length, -1);
+    else if (name === 'pageup' || name === 'pagedown') {
+      // jump up to 10 rows without wrapping around
+      const dir = name === 'pageup' ? -1 : 1;
+      for (let n = 0; n < 10; n++) {
+        const j = step(cur, dir);
+        if ((j - cur) * dir <= 0) break;
+        cur = j;
+      }
+    }
+    else if (name === 'space') { if (selectable(cur)) checked[cur] = !checked[cur]; }
+    else if (name === 'enter') return done(items.filter((it, i) => checked[i] && selectable(i)));
+    else if (name === 'escape' || name === 'left' || name === 'backspace') return done(null);
+    else return;
+    render();
+  });
+}
+
 // ---- input ------------------------------------------------------------------
 // A one-line editor. Enter accepts, Esc cancels (resolves null). `mask` hides
 // the text (API keys). `validate(v)` returns an error string to block Enter.
@@ -346,4 +424,4 @@ async function busy(title, text, promise) {
   }
 }
 
-module.exports = { style, strWidth, truncate, start, stop, select, prompt, message, busy };
+module.exports = { style, strWidth, truncate, start, stop, select, multiSelect, prompt, message, busy };

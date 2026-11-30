@@ -19,6 +19,7 @@ const { probeModelsList, httpProbe, httpProbeResponses, probeHealthy } = require
 const codex = require('../src/agents/codex');
 const compatibility = require('../src/codexCompatibility');
 const { readImport, prepareImport, applyImport } = require('./transfer');
+const { pickCodexModel, pickCodexModels } = require('./models');
 
 const { style } = tui;
 let store;
@@ -496,7 +497,7 @@ async function editCodexField(p, f, list) {
     const m = await pickCodexModel(p, store.codexToken(p));
     if (m !== null) return saveCodexChange(p.id, (x) => { if (m) x.codex.model = m; else delete x.codex.model; });
   } else if (f.key === 'models') {
-    const models = await promptCodexModels(p);
+    const models = await pickCodexModels(p, store.codexToken(p));
     if (models !== null) return saveCodexChange(p.id, (x) => codex.setProfileModels(x, models));
   } else if (f.key === 'reasoning_effort') {
     const v = await pick([
@@ -600,51 +601,6 @@ function updateCodexProfile(id, fn) {
   store.saveCodexProfiles(list);
 }
 
-// Pick a model from the endpoint's list, or type it. '' = Codex's default;
-// null = cancelled.
-async function pickCodexModel(p, token) {
-  const cur = (p.codex && p.codex.model) || '';
-  const title = `${p.name} — ${t('act_model')}`;
-  const manual = async (header) => {
-    const v = await tui.prompt({
-      title,
-      header,
-      label: t('codexModelPrompt', { name: p.name }),
-      value: cur,
-      footer: t('footer_input'),
-    });
-    return v === null ? null : v.trim();
-  };
-  const url = codex.baseUrl(p);
-  if (!url) return manual();
-  const r = await tui.busy(title, t('fetchingModels', { name: p.name }), probeModelsList(url, token, codex.requestExtra(p)));
-  const models = [...new Set([...codex.modelIds(p), ...(r.ok ? r.models : [])])];
-  if (!models.length) {
-    const reason = !r.reachable ? t('reason_unreachable')
-      : r.auth ? t('reason_auth')
-        : r.serverError ? t('reason_serverError') : t('reason_noList');
-    return manual([style.yellow(t('couldntListModels', { reason }))]);
-  }
-  const items = [
-    { label: t('enterManually'), value: { manual: true } },
-    { label: t('codexNoModel'), value: { v: '' } },
-    { separator: true, label: t('modelsCount', { n: models.length }) },
-    ...models.map((id) => ({ label: id, hint: id === cur ? t('current') : '', value: { v: id } })),
-  ];
-  const idx = cur ? items.findIndex((x) => x.value && x.value.v === cur) : -1;
-  const res = await tui.select({ title, items, index: idx >= 0 ? idx : 0, footer: t('footer_menu') });
-  if (!res) return null;
-  return res.item.value.manual ? manual() : res.item.value.v;
-}
-
-async function promptCodexModels(p) {
-  const value = await tui.prompt({
-    title: p.name, label: t('codexModelsPrompt', { name: p.name }),
-    value: codex.modelIds(p).join(', '), footer: t('footer_input'),
-  });
-  return value === null ? null : value.split(/[,;\n]+/).map((id) => id.trim()).filter(Boolean);
-}
-
 function bundledCodexPresets() {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'providers.json'), 'utf8'));
@@ -716,7 +672,7 @@ async function addCodexProvider() {
   if (model === null) return null;
   if (model) p.codex.model = model;
   if (codex.baseUrl(p)) {
-    const models = await promptCodexModels(p);
+    const models = await pickCodexModels(p, token);
     if (models === null) return null;
     codex.setProfileModels(p, models);
   }
