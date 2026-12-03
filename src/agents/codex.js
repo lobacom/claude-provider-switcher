@@ -205,9 +205,11 @@ function syncProfileFiles(profiles) {
 //   - the value is an absolute path (Codex expands `~` to the home directory,
 //     not to $CODEX_HOME);
 //   - `base_instructions` (Codex's system prompt, required per entry) is taken
-//     from Codex's own bundled catalog, and the file is checked with the local
-//     `codex` CLI before the key is written. Without a working CLI, or if the
-//     check fails, no key is written — the model just shows as "Custom model".
+//     from Codex's own bundled catalog, and the file is checked with a local
+//     `codex` before the key is written: the PATH CLI, or the desktop app's
+//     bundled codex.exe on machines without a CLI (see codexCommand). Without a
+//     working binary, or if the check fails, no key is written — the model just
+//     shows as "Custom model".
 //   - a `model_catalog_json` the user set themselves is left alone.
 
 // A pre-release build wrote this value; Codex can't resolve it (see above).
@@ -328,18 +330,71 @@ function catalogEntryFor(p, model) {
   };
 }
 
+// ---- locating the codex binary --------------------------------------------------
+// The catalog check needs a working `codex`. A machine may have only the desktop
+// app: no CLI on PATH, but the app bundles its own codex.exe, which reads the same
+// config and catalog schema. Prefer the PATH CLI; fall back to the desktop bundle
+// so the picker still gets the provider's models on such machines.
+function desktopCodexPath() {
+  const candidates = [];
+  if (process.env.CODEX_CLI_PATH) candidates.push(process.env.CODEX_CLI_PATH);
+  const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  candidates.push(path.join(local, 'OpenAI', 'Codex', 'bin', 'codex.exe'));
+  for (const c of candidates) if (fs.existsSync(c)) return c;
+  // Store install: WindowsApps is not listable, but the registered package knows
+  // its own location.
+  try {
+    const loc = execSync(
+      'powershell -NoProfile -Command "(Get-AppxPackage -Name \'OpenAI.Codex\').InstallLocation"',
+      { encoding: 'utf8', timeout: 15000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+    const exe = loc && path.join(loc, 'app', 'resources', 'codex.exe');
+    if (exe && fs.existsSync(exe)) return exe;
+  } catch { /* not a Store install, or no PowerShell */ }
+  return null;
+}
+
+let codexCommandCache;
+function codexCommand() {
+  if (codexCommandCache !== undefined) return codexCommandCache;
+  let cmd = 'codex';
+  if (process.platform === 'win32') {
+    try {
+      execSync('where.exe codex', { timeout: 5000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+      const exe = desktopCodexPath();
+      if (exe) cmd = `"${exe}"`;
+    }
+  }
+  codexCommandCache = cmd;
+  return cmd;
+}
+function resetCodexCommand() {
+  codexCommandCache = undefined;
+}
+
 // Run the local `codex` CLI with CODEX_HOME set to `home`; returns stdout,
 // throws when it is missing or fails. Through a shell so npm's `.cmd` shim
 // resolves on Windows; `args` are our own constants, never user input.
 function runCodexCli(args, home) {
-  return execSync(`codex ${args.join(' ')}`, {
+  const opts = {
     env: { ...process.env, CODEX_HOME: home },
     encoding: 'utf8',
     timeout: 20000,
     maxBuffer: 64 * 1024 * 1024,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'ignore'],
-  });
+  };
+  try {
+    return execSync(`${codexCommand()} ${args.join(' ')}`, opts);
+  } catch (e) {
+    // A cached desktop path goes stale when the app updates; rediscover once.
+    if (codexCommandCache !== 'codex') {
+      resetCodexCommand();
+      return execSync(`${codexCommand()} ${args.join(' ')}`, opts);
+    }
+    throw e;
+  }
 }
 
 // The runner syncConfig uses by default; tests swap it (null restores it).
@@ -757,6 +812,8 @@ module.exports = {
   reasoningOptions,
   setProfileModels,
   setCodexRunner,
+  codexCommand,
+  resetCodexCommand,
   BUILTIN_PROVIDER,
   REASONING_EFFORTS,
   CODEX_HOTKEYS,

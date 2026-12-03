@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.2
+
+- **Codex switching on desktop-only machines.** The model-catalog validation now
+  falls back to the Codex desktop app's bundled `codex.exe` when no `codex` CLI is
+  on PATH: `CODEX_CLI_PATH`, `%LOCALAPPDATA%\OpenAI\Codex\bin`, then the Store
+  package location via `Get-AppxPackage`. Previously such machines silently skipped
+  `model_catalog_json`, so the Codex app kept the ChatGPT model picker and rewrote
+  `model` to an OpenAI id while the left panel showed the third-party provider.
+  A cached desktop path that goes stale after an app update is rediscovered once.
+
 ## 1.2.1
 
 - **Qwen4 Max reasoning picker.** The Token Plan catalog now advertises `qwen4-max`
